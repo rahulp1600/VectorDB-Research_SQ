@@ -1,0 +1,36 @@
+
+# Python
+__pycache__/
+*.py[cod]
+*.pyo
+
+# Virtual environment
+venv/
+.venv/
+
+# Environment variables and secrets
+.env
+.env.*
+
+# IDE
+.vscode/
+.idea/
+
+# Logs
+logs/*
+!logs/.gitkeep
+
+# Local database files
+database/*
+!database/.gitkeep
+
+# Local PDF documents
+documents/*
+!documents/.gitkeep
+
+# OS files
+.DS_Store
+Thumbs.db
+# Sample legal documents and extracted data
+*.pdf
+sample_extracted.txt
