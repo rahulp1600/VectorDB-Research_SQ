@@ -1,0 +1,37 @@
+============================================================
+LawEaseLM - PDF Ingestion & Extraction Report
+============================================================
+Generated At (UTC)       : 2026-12-10T07:58:16.954879+00:00
+Input Directory          : C:\Legal-VectorDB-Research\documents
+Processing Time          : 10.455s
+Resumed From Checkpoint  : 0 document(s)
+
+--- 1. Batch Summary ---
+Total PDFs Processed     : 53
+Successful PDFs          : 53
+Partially Processed PDFs : 0
+Duplicate PDFs           : 0
+Failed / OCR-Needed PDFs : 0
+Directory Scan Errors    : 0
+Status Breakdown         : {'success': 53}
+
+--- 2. Extraction Quality ---
+Total Pages Inspected    : 1294
+Valid Extracted Pages    : 1294
+Total Extracted Chars    : 2879961
+Extracted Text Chunks    : 3781
+Total Content CSV Rows   : 3781
+
+--- 3. Common Errors ---
+  None observed.
+
+--- 4. Documents Requiring OCR (No OCR Performed) ---
+  None.
+
+--- 5. Documents / Pages Requiring Manual Review ---
+  None.
+
+--- 6. Recommendations ---
+  - Route documents flagged with `requires_ocr_review=True` through an OCR engine (e.g., Tesseract or PaddleOCR) in a separate OCR stage—PyMuPDF alone cannot extract rasterized page images.
+  - Review `partial_success` PDFs by checking `empty_pages`, `low_text_pages`, and `failed_pages` before downstream indexing.
+  - Monitor `is_large_pdf=True` documents to tune batch memory and timeout budgets when scaling past 100 PDFs.

@@ -1,0 +1,31 @@
+{
+  "generated_at_utc": "2026-12-10T07:58:16.954879+00:00",
+  "input_directory": "C:\\Legal-VectorDB-Research\\documents",
+  "elapsed_seconds": 10.455,
+  "resumed_from_checkpoint_count": 0,
+  "summary": {
+    "total_pdfs_discovered": 53,
+    "scan_errors_count": 0,
+    "status_counts": {
+      "success": 53
+    },
+    "successful_pdfs": 53,
+    "partial_pdfs": 0,
+    "duplicate_pdfs": 0,
+    "failed_or_unreadable_pdfs": 0,
+    "total_pages_inspected": 1294,
+    "successfully_extracted_pages": 1294,
+    "total_extracted_characters": 2879961,
+    "total_non_empty_chunks": 3781,
+    "total_content_rows": 3781
+  },
+  "common_errors": {},
+  "scan_errors": [],
+  "documents_requiring_ocr": [],
+  "documents_requiring_manual_review": [],
+  "recommendations": [
+    "Route documents flagged with `requires_ocr_review=True` through an OCR engine (e.g., Tesseract or PaddleOCR) in a separate OCR stage—PyMuPDF alone cannot extract rasterized page images.",
+    "Review `partial_success` PDFs by checking `empty_pages`, `low_text_pages`, and `failed_pages` before downstream indexing.",
+    "Monitor `is_large_pdf=True` documents to tune batch memory and timeout budgets when scaling past 100 PDFs."
+  ]
+}

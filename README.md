@@ -1,210 +1,176 @@
-# Legal Document Ingestion Pipeline
+# LawEaseLM — Legal PDF Ingestion Pipeline
 
-A Python-based prototype for automating the ingestion and preprocessing of legal PDF documents in preparation for vector database storage and semantic retrieval.
+A modular Python 3.11 batch pipeline for discovering, deduplicating, extracting, validating, and chunking legal PDF documents into structured CSV outputs and diagnostic reports.
 
-The project focuses on building a structured, repeatable pipeline that can process large collections of legal PDFs while tracking duplicates, validating extracted text, and preserving document-level and page-level references.
+---
 
 ## Project Objective
 
-Manually processing thousands of legal PDFs is time-consuming and difficult to maintain consistently.
+Manually processing large collections of legal judgments (court orders, petitions, and scanned filings) is error-prone because real-world PDFs vary widely—containing multi-column layouts, mixed text/scanned pages, embedded OCR noise, password protection, or corrupted files.
 
-This project explores an automated approach for:
+This pipeline scales PyMuPDF-based legal PDF ingestion with **page-level error isolation**, **SHA-256 deduplication**, **checkpointed resumability**, **CSV exports**, and **automated fault-injection testing**—without silently skipping partial documents or fabricating missing text.
 
-- Discovering PDF documents from a directory.
-- Detecting exact duplicate files.
-- Extracting text while preserving page numbers.
-- Validating extracted content.
-- Splitting extracted text into overlapping chunks.
-- Preparing structured chunks for future embedding and vector database storage.
+---
 
-The intended use case is a legal document collection containing 35,000+ PDFs. The current implementation is a proof of concept tested on two sample PDFs, not a benchmark of the full collection.
-
-## Current Pipeline
+## Pipeline Flow
 
 ```text
-Legal PDF Documents
-        |
-        v
-   PDF Scanner
-        |
-        v
- Duplicate Detection
-     (SHA-256)
-        |
-        v
-   Text Extraction
-      (PyMuPDF)
-        |
-        v
- Extraction Validation
-        |
-        v
-    Text Chunking
-        |
-        v
-  Future: Embeddings
-        |
-        v
-  Future: Vector Database
+documents/ (recursive scan)
+        │
+        ▼
+  PDF Discovery (scanner.py)
+        │  ├─ isolates directory permission / unreadable file errors
+        ▼
+  SHA-256 Hashing & Deduplication (deduplication.py)
+        │  ├─ assigns deterministic document_id: {stem}_{sha256[:12]}
+        │  └─ tracks exact duplicates without aborting batch
+        ▼
+  Page-by-Page PyMuPDF Extraction (pdf_extractor.py)
+        │  ├─ detects encrypted, 0-page, corrupted, and >50 MB PDFs
+        │  ├─ isolates per-page exceptions (never aborts remaining pages)
+        │  └─ uses block extraction + whitespace normalization
+        ▼
+  Page & Document Validation (validator.py)
+        │  ├─ classifies pages: extracted_ok | low_text | empty | suspected_scanned | garbled | page_error
+        │  └─ flags requires_ocr_review=True when image-only pages lack text (no OCR claimed)
+        ▼
+  Resumable Checkpointing & Safe Outputs (registry.py)
+        │  ├─ JSONL checkpointing (logs/pdf_ingestion_checkpoint.jsonl)
+        │  └─ archives previous CSVs/reports before atomic replacement
+        ▼
+  Structured CSVs & Diagnostic Reports (main.py)
+     ├─ data/processed/pdf_document_results.csv
+     ├─ data/processed/pdf_extracted_content.csv
+     ├─ data/processed/pdf_failed_and_partial.csv
+     └─ reports/pdf_ingestion_report.{txt,json}
 ```
 
-## Implemented Features
+---
 
-| Component | Description | Status |
-|---|---|---|
-| PDF Scanner | Discovers PDF files in the documents directory | Implemented |
-| Duplicate Detection | Uses SHA-256 hashes to detect exact duplicate files | Implemented |
-| PDF Extraction | Extracts page-wise text using PyMuPDF | Implemented |
-| Extraction Validation | Identifies empty and low-text pages | Implemented |
-| Text Chunking | Creates overlapping chunks while preserving page references | Implemented |
-| Embedding Generation | Converts chunks into numerical vectors | Planned |
-| Vector Database | Stores and retrieves embedded chunks | Planned |
-| Ingestion Registry | Tracks document processing states and failures | Planned |
+## Verified 53-PDF Scale Test Results
 
-## Project Structure
-
-```text
-Legal-VectorDB-Research/
-│
-├── documents/              # Place input PDFs here
-│   └── .gitkeep
-│
-├── src/
-│   ├── __init__.py
-│   ├── main.py
-│   ├── scanner.py
-│   ├── deduplication.py
-│   ├── pdf_extractor.py
-│   ├── validator.py
-│   ├── chunker.py
-│   ├── embedder.py          # Future implementation
-│   ├── vector_store.py      # Future implementation
-│   └── reporter.py          # Future implementation
-│
-├── database/                # Reserved for future database files
-├── logs/                    # Reserved for processing logs
-├── requirements.txt
-├── .gitignore
-└── README.md
-```
-
-## Technology Stack
-
-- **Python 3.11** – Pipeline implementation
-- **PyMuPDF** – PDF text extraction
-- **hashlib (SHA-256)** – Exact duplicate detection
-- **pathlib** – File and directory handling
-
-## Setup and Execution
-
-### 1. Clone the repository
-
-```bash
-git clone YOUR_GITHUB_REPOSITORY_URL
-cd Legal-VectorDB-Research
-```
-
-### 2. Create a virtual environment
-
-Windows PowerShell:
-
-```powershell
-python -m venv venv
-.\venv\Scripts\Activate.ps1
-```
-
-Linux/macOS:
-
-```bash
-python3 -m venv venv
-source venv/bin/activate
-```
-
-### 3. Install dependencies
-
-```bash
-pip install -r requirements.txt
-```
-
-### 4. Add legal PDF documents
-
-Place the PDFs you are authorized to process inside:
-
-```text
-documents/
-```
-
-The sample PDFs used during development are not included in this repository.
-
-### 5. Run the pipeline
-
-From the project root:
-
-```bash
-python -m src.main
-```
-
-The pipeline reports:
-
-- Number of PDFs discovered
-- Number of unique PDFs
-- Number of exact duplicates
-- Total pages extracted
-- Empty and low-text pages
-- Total extracted characters
-- Number of generated chunks
-- A preview of the first generated chunk
-
-## Initial Proof-of-Concept Results
-
-The initial test was conducted using two sample legal PDFs.
+Tested on **53 real legal PDFs** (`50` 2023 English Supreme Court of India judgments + `3` local sample PDFs including `scanned_document.pdf`) using Python 3.11.9:
 
 | Metric | Result |
 |---|---:|
-| PDFs discovered | 2 |
-| Unique PDFs | 2 |
+| PDFs discovered | 53 |
+| Unique PDFs | 53 |
 | Exact duplicates | 0 |
-| Total pages | 165 |
-| Total extracted characters | 389,185 |
-| Generated chunks | 520 |
-| Empty pages | 0 |
-| Low-text pages | 0 |
+| Successful PDFs | 53 |
+| Failed / Partial PDFs | 0 |
+| Total pages inspected | 1,294 |
+| Valid extracted pages | 1,294 (100%) |
+| Total extracted characters | 2,879,961 |
+| Total generated chunks | 3,781 |
+| Total processing time | 10.45s |
 
-Both sample PDFs passed the current extraction validation checks.
+### Fault-Injection Test Coverage (`tests/test_pdf_pipeline.py`)
 
-These results demonstrate that the initial pipeline works on the tested documents. They do not establish extraction accuracy or performance across the full 35,000+ PDF collection.
+Verified via `pytest`:
+- Valid multi-page PDF extraction and chunking
+- Exact SHA-256 duplicate detection across nested directories
+- Mixed text + image-only scanned PDF (`partial_success` preserves valid pages while flagging scanned pages)
+- Fully image-only scanned PDF (`suspected_scanned_ocr_needed`)
+- AES-256 password-protected PDF (`password_protected`)
+- Corrupted byte stream & 0-byte PDF (`corrupted_pdf`)
+- Checkpoint resumption and automatic output archiving on re-runs
 
-## Current Chunking Strategy
+---
 
-The current chunker uses:
+## Output CSV Schemas
 
-- Chunk size: 1,000 characters
-- Overlap: 150 characters
-- Page-wise chunking
-- Source filename and page number retained in chunk metadata
+### 1. Document-Level CSV (`data/processed/pdf_document_results.csv`)
+One row per discovered PDF (sorted by `relative_path`, `filename`):
 
-This is an initial character-based strategy. Legal paragraph boundaries, section-aware chunking, token-based limits, and more advanced document structure handling are future improvements.
+| Column | Description |
+|---|---|
+| `document_id` | Deterministic ID (`{stem}_{sha256[:12]}`) |
+| `filename`, `relative_path`, `source_path` | File identity and location |
+| `file_size_bytes`, `file_hash` | File size and SHA-256 digest |
+| `processing_status` | `success`, `partial_success`, `suspected_scanned_ocr_needed`, `password_protected`, `corrupted_pdf`, `empty_pdf`, `duplicate`, `file_access_error` |
+| `total_pages`, `successfully_extracted_pages` | Total and valid page counts |
+| `failed_pages`, `empty_pages`, `suspected_scanned_pages`, `low_text_pages`, `garbled_pages` | Comma-separated 1-based page numbers needing attention |
+| `total_extracted_characters`, `total_chunks`, `avg_chars_per_page` | Extraction volume metrics |
+| `extraction_method`, `is_large_pdf`, `requires_ocr_review`, `processed_at_utc`, `error_message` | Processing metadata and exact error details |
 
-## Current Limitations
+### 2. Chunk/Page-Level CSV (`data/processed/pdf_extracted_content.csv`)
+One row per extracted chunk (plus marker rows for empty/scanned/failed pages so no page is silently dropped):
 
-- Scanned PDFs requiring OCR are not yet handled.
-- Extraction validation uses basic text-length checks; passing validation does not guarantee perfect extraction.
-- SHA-256 detects byte-identical files, not near-duplicates or documents with equivalent content.
-- Legal section-aware chunking is not yet implemented.
-- Embedding generation and vector database integration are pending.
-- Processing state tracking, retry handling, and full-corpus reconciliation are pending.
+`document_id`, `filename`, `relative_path`, `page_number`, `total_pages`, `chunk_index`, `chunk_id`, `extraction_status`, `text_length`, `word_count`, `extracted_text`
 
-## Next Development Stages
+### 3. Failed & Partial CSV (`data/processed/pdf_failed_and_partial.csv`)
+Filtered subset of `pdf_document_results.csv` containing all non-`success` documents for quick manual review.
 
-1. Improve document normalization and extraction quality checks.
-2. Implement embedding generation.
-3. Integrate a vector database.
-4. Store structured metadata and source references.
-5. Introduce an ingestion registry for processing status and failure tracking.
-6. Test the pipeline on a larger authorized legal document collection.
+---
 
-## Project Status
+## Repository Structure
 
-**Current stage: PDF discovery, duplicate detection, text extraction, validation, and basic chunking.**
+```text
+Legal-VectorDB-Research/
+├── config.py                     # Central paths, page thresholds, and PdfIngestionConfig
+├── pytest.ini                    # Pytest test discovery settings
+├── requirements.txt              # Dependencies (PyMuPDF, pandas, pytest)
+├── documents/                    # Input PDFs (gitignored)
+├── data/
+│   └── processed/                # Generated document & chunk CSV outputs
+├── reports/                      # Human-readable & JSON ingestion reports
+├── src/
+│   ├── __init__.py
+│   ├── logging_utils.py          # Timestamped console + file logger
+│   ├── scanner.py                # Fault-tolerant recursive PDF scanner
+│   ├── deduplication.py          # Safe SHA-256 hashing & duplicate mapping
+│   ├── pdf_extractor.py          # PyMuPDF block extractor + page-level error isolation
+│   ├── validator.py              # Page/document classification & OCR-review flagging
+│   ├── chunker.py                # Page-wise overlapping chunker (1000 chars / 150 overlap)
+│   ├── registry.py               # JSONL checkpointing & atomic archiving safeguards
+│   ├── main.py                   # Batch CLI orchestrator
+│   ├── embedder.py               # Reserved placeholder (out of current scope)
+│   ├── vector_store.py           # Reserved placeholder (out of current scope)
+│   └── reporter.py               # Reserved placeholder (out of current scope)
+├── tests/
+│   └── test_pdf_pipeline.py      # Automated batch & fault-injection tests
+└── logs/                         # Runtime logs & checkpoints (gitignored)
+```
 
-This repository represents an evolving proof of concept for an automated legal document ingestion system.
+---
+
+## Setup & Execution (Windows 11 / PowerShell)
+
+1. **Activate the project virtual environment (`venv`):**
+   ```powershell
+   .\venv\Scripts\Activate.ps1
+   python -c "import sys; print(sys.executable)"
+   ```
+
+2. **Install dependencies inside `venv`:**
+   ```powershell
+   pip install -r requirements.txt
+   ```
+
+3. **Run the PDF ingestion pipeline:**
+   ```powershell
+   # Process all PDFs in documents/ (resumes from checkpoint, archives prior outputs)
+   python -m src.main
+
+   # Smoke test with first N PDFs
+   python -m src.main --limit 5
+
+   # Reprocess all PDFs from scratch
+   python -m src.main --force
+
+   # Overwrite outputs in place without creating archive backups
+   python -m src.main --no-archive
+   ```
+
+4. **Run automated tests:**
+   ```powershell
+   python -m pytest tests -v
+   ```
+
+---
+
+## Current Limitations & Next Steps
+
+- **No OCR engine integrated:** Pure image-only pages are detected (`image_count > 0` with empty/low text) and marked `requires_ocr_review=True` for a separate OCR stage. Pre-OCRed PDFs (such as `scanned_document.pdf`) extract via their embedded text layer and preserve any source OCR noise around stamps/signatures.
+- **Layout headers preserved verbatim:** Supreme Court Reports margin letters (`A–H`) and running page headers/footers remain in `extracted_text` prior to downstream cleaning.
+- **Fixed-window page chunking:** `create_chunks()` uses 1,000-character windows with 150-character overlap per page. Paragraph/sentence-aware cross-page chunking, OCR integration, embedding generation, and vector database ingestion are reserved for subsequent stages.

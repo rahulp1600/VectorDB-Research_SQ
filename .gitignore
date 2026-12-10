@@ -34,3 +34,7 @@ Thumbs.db
 # Sample legal documents and extracted data
 *.pdf
 sample_extracted.txt
+
+# Pytest cache & output backup archives
+.pytest_cache/
+**/archive/
